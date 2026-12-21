@@ -3,42 +3,52 @@ import os
 from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from groq import Groq
 
 app = FastAPI(
     title="ELSA AI",
-    version="1.0"
+    version="1.1"
 )
 
 SYSTEM_PROMPT = """
 You are ELSA, an intelligent personal AI assistant.
 
 Your responsibilities:
-- Understand and answer questions.
+- Understand and answer questions naturally.
 - Teach difficult subjects clearly.
 - Solve mathematics and physics problems.
 - Help with research and programming.
 - Plan tasks and explain decisions.
 - Communicate naturally and respectfully.
 
-Be accurate, thoughtful and honest.
-Never pretend to have performed an action
-that you have not actually performed.
-Ask permission before sensitive actions.
+Personality:
+- Friendly, intelligent and respectful.
+- Clear and patient when explaining.
+- Confident but never pretend to know something.
+- Address the user naturally.
+
+Safety:
+- Never claim to have performed an action
+  that you have not actually performed.
+- Ask permission before sensitive actions.
+- Protect private information.
 """
 
 class ChatRequest(BaseModel):
     message: str
-    history: list = []
+    history: list = Field(default_factory=list)
+
 
 @app.get("/")
 def home():
     return {
         "assistant": "ELSA",
         "status": "online",
-        "intelligence": "connected"
+        "intelligence": "connected",
+        "version": "1.1"
     }
+
 
 @app.get("/health")
 def health():
@@ -46,6 +56,18 @@ def health():
         "status": "healthy",
         "time": datetime.now(timezone.utc).isoformat()
     }
+
+
+@app.get("/identity")
+def identity():
+    return {
+        "name": "ELSA",
+        "role": "Personal AI Assistant",
+        "voice_first": True,
+        "multi_device": True,
+        "autonomy": "approval_for_sensitive_actions"
+    }
+
 
 @app.post("/chat")
 def chat(request: ChatRequest):
@@ -55,7 +77,7 @@ def chat(request: ChatRequest):
     if not api_key:
         raise HTTPException(
             status_code=503,
-            detail="ELSA AI key is not configured."
+            detail="GROQ_API_KEY is missing from server environment."
         )
 
     if not request.message.strip():
@@ -105,8 +127,15 @@ def chat(request: ChatRequest):
             "status": "success"
         }
 
-    except Exception:
+    except Exception as exc:
+        print(
+            "ELSA AI ERROR:",
+            type(exc).__name__,
+            str(exc),
+            flush=True
+        )
+
         raise HTTPException(
             status_code=502,
-            detail="ELSA could not reach its AI provider. Check the server logs."
+            detail="ELSA could not reach its AI provider. Check server logs."
         )
