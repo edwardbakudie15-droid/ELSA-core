@@ -1,0 +1,139 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ELSA | Personal AI</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;min-height:100vh;background:#050b18;color:#eaf6ff;
+ font-family:Arial,sans-serif;display:flex;align-items:center;
+ justify-content:center;padding:20px;
+}
+.app{width:100%;max-width:480px;text-align:center}
+h1{letter-spacing:8px;color:#5ceaff;font-size:34px;margin-bottom:5px}
+.subtitle{color:#7e9bad;font-size:12px;letter-spacing:3px}
+.orb{
+ width:190px;height:190px;margin:55px auto 30px;border-radius:50%;
+ border:2px solid #38dfff;
+ background:radial-gradient(circle,#155c83 0%,#09253e 45%,#050b18 72%);
+ box-shadow:0 0 35px #00cfff, inset 0 0 30px #00cfff;
+ display:flex;align-items:center;justify-content:center;
+ animation:pulse 3s infinite;
+}
+.orb span{font-size:55px;color:#8ff5ff}
+@keyframes pulse{
+ 50%{box-shadow:0 0 65px #00cfff,inset 0 0 45px #00cfff}
+}
+#status{color:#62dfff;min-height:25px;margin:20px}
+button,input{font-size:16px;border-radius:25px;padding:14px}
+button{
+ border:1px solid #36dfff;background:#092b43;color:#8ff5ff;
+ cursor:pointer;margin:5px;
+}
+button:active{background:#126080}
+.voice{width:85%;padding:17px}
+.chat{margin-top:25px;display:flex;gap:7px}
+input{
+ flex:1;min-width:0;background:#101e30;color:white;
+ border:1px solid #31516a;outline:none
+}
+#messages{
+ text-align:left;margin-top:20px;max-height:180px;overflow:auto;
+ color:#c8e9f5;font-size:14px;line-height:1.6
+}
+.message{padding:10px;border-bottom:1px solid #1c3448}
+</style>
+</head>
+<body>
+<div class="app">
+ <h1>ELSA</h1>
+ <div class="subtitle">PERSONAL AI ASSISTANT</div>
+
+ <div class="orb"><span>✦</span></div>
+
+ <div id="status">SYSTEM READY</div>
+
+ <button class="voice" onclick="listen()">🎙 TALK TO ELSA</button>
+
+ <div class="chat">
+  <input id="message" placeholder="Or type a message...">
+  <button onclick="sendMessage()">SEND</button>
+ </div>
+
+ <div id="messages"></div>
+</div>
+
+<script>
+const statusText=document.getElementById("status");
+const messages=document.getElementById("messages");
+
+function showMessage(who,text){
+ const item=document.createElement("div");
+ item.className="message";
+ item.textContent=who+": "+text;
+ messages.appendChild(item);
+ messages.scrollTop=messages.scrollHeight;
+}
+
+function speak(text){
+ if("speechSynthesis" in window){
+  speechSynthesis.cancel();
+  const voice=new SpeechSynthesisUtterance(text);
+  voice.lang="en-US";
+  speechSynthesis.speak(voice);
+ }
+}
+
+async function sendMessage(text){
+ const input=document.getElementById("message");
+ const message=text||input.value.trim();
+ if(!message)return;
+
+ showMessage("YOU",message);
+ input.value="";
+ statusText.textContent="ELSA IS THINKING...";
+
+ try{
+  const response=await fetch("/chat",{
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({message:message,history:[]})
+  });
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.detail||"Request failed");
+  const answer=data.response;
+  showMessage("ELSA",answer);
+  speak(answer);
+  statusText.textContent="READY";
+ }catch(error){
+  showMessage("SYSTEM","Connection problem: "+error.message);
+  statusText.textContent="CONNECTION ISSUE";
+ }
+}
+
+function listen(){
+ const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Recognition){
+  statusText.textContent="VOICE RECOGNITION NOT SUPPORTED";
+  return;
+ }
+ const recognition=new Recognition();
+ recognition.lang="en-US";
+ recognition.interimResults=false;
+ recognition.onstart=()=>statusText.textContent="LISTENING...";
+ recognition.onresult=event=>{
+  sendMessage(event.results[0][0].transcript);
+ };
+ recognition.onerror=()=>statusText.textContent="MICROPHONE ERROR";
+ recognition.onend=()=>{
+  if(statusText.textContent==="LISTENING...")
+   statusText.textContent="READY";
+ };
+ recognition.start();
+}
+</script>
+</body>
+</html>
