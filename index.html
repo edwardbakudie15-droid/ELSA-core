@@ -4,71 +4,178 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ELSA | Personal AI</title>
+<title>ELSA AI Assistant</title>
+
 <style>
 *{box-sizing:border-box}
+
 body{
- margin:0;min-height:100vh;background:#050b18;color:#eaf6ff;
- font-family:Arial,sans-serif;display:flex;align-items:center;
- justify-content:center;padding:20px;
+ margin:0;
+ min-height:100vh;
+ background:#030916;
+ color:#e8faff;
+ font-family:Arial,sans-serif;
+ display:flex;
+ justify-content:center;
+ padding:35px 18px;
 }
-.app{width:100%;max-width:480px;text-align:center}
-h1{letter-spacing:8px;color:#5ceaff;font-size:34px;margin-bottom:5px}
-.subtitle{color:#7e9bad;font-size:12px;letter-spacing:3px}
+
+.app{
+ width:100%;
+ max-width:480px;
+ text-align:center;
+}
+
+h1{
+ color:#54eaff;
+ font-size:42px;
+ letter-spacing:10px;
+ margin:20px 0 5px;
+}
+
+.subtitle{
+ color:#819bad;
+ letter-spacing:4px;
+ font-size:11px;
+}
+
 .orb{
- width:190px;height:190px;margin:55px auto 30px;border-radius:50%;
- border:2px solid #38dfff;
- background:radial-gradient(circle,#155c83 0%,#09253e 45%,#050b18 72%);
- box-shadow:0 0 35px #00cfff, inset 0 0 30px #00cfff;
- display:flex;align-items:center;justify-content:center;
- animation:pulse 3s infinite;
+ width:190px;
+ height:190px;
+ border-radius:50%;
+ margin:65px auto 35px;
+ border:2px solid #43eaff;
+ background:radial-gradient(circle,#14618a,#09233c 60%,#030916);
+ box-shadow:0 0 40px #00cfff,inset 0 0 30px #00cfff;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ transition:.3s;
 }
-.orb span{font-size:55px;color:#8ff5ff}
+
+.orb span{
+ font-size:65px;
+ color:#9af8ff;
+}
+
+.listening .orb{
+ animation:pulse .8s infinite alternate;
+ border-color:#fff;
+}
+
+.thinking .orb{
+ animation:rotate 2s linear infinite;
+}
+
+.speaking .orb{
+ animation:pulse 1.2s infinite alternate;
+}
+
 @keyframes pulse{
- 50%{box-shadow:0 0 65px #00cfff,inset 0 0 45px #00cfff}
+ from{transform:scale(1);box-shadow:0 0 25px #00cfff}
+ to{transform:scale(1.08);box-shadow:0 0 75px #00cfff}
 }
-#status{color:#62dfff;min-height:25px;margin:20px}
-button,input{font-size:16px;border-radius:25px;padding:14px}
+
+@keyframes rotate{
+ to{transform:rotate(360deg)}
+}
+
+#status{
+ color:#63eaff;
+ font-size:17px;
+ margin:20px;
+ min-height:25px;
+}
+
 button{
- border:1px solid #36dfff;background:#092b43;color:#8ff5ff;
- cursor:pointer;margin:5px;
+ background:#092c43;
+ color:#8ff5ff;
+ border:1px solid #39dfff;
+ border-radius:30px;
+ padding:15px 22px;
+ font-size:16px;
+ cursor:pointer;
 }
-button:active{background:#126080}
-.voice{width:85%;padding:17px}
-.chat{margin-top:25px;display:flex;gap:7px}
+
+.voice{
+ width:90%;
+ padding:19px;
+ font-size:19px;
+}
+
+.chat{
+ display:flex;
+ gap:8px;
+ margin-top:35px;
+}
+
 input{
- flex:1;min-width:0;background:#101e30;color:white;
- border:1px solid #31516a;outline:none
+ flex:1;
+ min-width:0;
+ padding:16px;
+ border-radius:25px;
+ border:1px solid #31516a;
+ background:#101f32;
+ color:white;
+ font-size:15px;
 }
+
 #messages{
- text-align:left;margin-top:20px;max-height:180px;overflow:auto;
- color:#c8e9f5;font-size:14px;line-height:1.6
+ text-align:left;
+ margin-top:30px;
+ max-height:300px;
+ overflow-y:auto;
 }
-.message{padding:10px;border-bottom:1px solid #1c3448}
+
+.message{
+ padding:13px;
+ margin-bottom:10px;
+ background:#0b1b2e;
+ border-left:3px solid #39dfff;
+ border-radius:8px;
+ line-height:1.5;
+ overflow-wrap:anywhere;
+}
+
 </style>
 </head>
+
 <body>
-<div class="app">
- <h1>ELSA</h1>
- <div class="subtitle">PERSONAL AI ASSISTANT</div>
 
- <div class="orb"><span>✦</span></div>
+<div class="app" id="app">
 
- <div id="status">SYSTEM READY</div>
+<h1>ELSA</h1>
+<div class="subtitle">PERSONAL AI ASSISTANT</div>
 
- <button class="voice" onclick="listen()">🎙 TALK TO ELSA</button>
+<div class="orb">
+<span>✦</span>
+</div>
 
- <div class="chat">
-  <input id="message" placeholder="Or type a message...">
-  <button onclick="sendMessage()">SEND</button>
- </div>
+<div id="status">SYSTEM READY</div>
 
- <div id="messages"></div>
+<button class="voice" onclick="listen()">
+🎙 TALK TO ELSA
+</button>
+
+<div class="chat">
+<input id="message" placeholder="Type a message...">
+<button onclick="sendMessage()">SEND</button>
+</div>
+
+<div id="messages"></div>
+
 </div>
 
 <script>
+
+const app=document.getElementById("app");
 const statusText=document.getElementById("status");
 const messages=document.getElementById("messages");
+
+function setStatus(status){
+ app.className="app "+status.toLowerCase();
+ statusText.textContent=status;
+}
 
 function showMessage(who,text){
  const item=document.createElement("div");
@@ -79,61 +186,112 @@ function showMessage(who,text){
 }
 
 function speak(text){
- if("speechSynthesis" in window){
-  speechSynthesis.cancel();
-  const voice=new SpeechSynthesisUtterance(text);
-  voice.lang="en-US";
-  speechSynthesis.speak(voice);
+ if(!window.speechSynthesis){
+  setStatus("READY");
+  return;
  }
+
+ setStatus("SPEAKING");
+
+ speechSynthesis.cancel();
+
+ const voice=new SpeechSynthesisUtterance(text);
+ voice.lang="en-US";
+
+ voice.onend=()=>setStatus("READY");
+ voice.onerror=()=>setStatus("READY");
+
+ speechSynthesis.speak(voice);
 }
 
 async function sendMessage(text){
+
  const input=document.getElementById("message");
  const message=text||input.value.trim();
+
  if(!message)return;
 
  showMessage("YOU",message);
  input.value="";
- statusText.textContent="ELSA IS THINKING...";
+
+ setStatus("THINKING");
 
  try{
+
   const response=await fetch("/chat",{
    method:"POST",
    headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({message:message,history:[]})
+   body:JSON.stringify({
+    message:message,
+    history:[]
+   })
   });
+
   const data=await response.json();
-  if(!response.ok)throw new Error(data.detail||"Request failed");
-  const answer=data.response;
-  showMessage("ELSA",answer);
-  speak(answer);
-  statusText.textContent="READY";
+
+  if(!response.ok){
+   throw new Error(data.detail||"Server error");
+  }
+
+  showMessage("ELSA",data.response);
+  speak(data.response);
+
  }catch(error){
-  showMessage("SYSTEM","Connection problem: "+error.message);
-  statusText.textContent="CONNECTION ISSUE";
+
+  showMessage("SYSTEM",error.message);
+  setStatus("CONNECTION ERROR");
+
  }
+
 }
 
 function listen(){
- const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+
+ const Recognition=
+ window.SpeechRecognition||
+ window.webkitSpeechRecognition;
+
  if(!Recognition){
-  statusText.textContent="VOICE RECOGNITION NOT SUPPORTED";
+  setStatus("VOICE NOT SUPPORTED");
   return;
  }
+
  const recognition=new Recognition();
+
  recognition.lang="en-US";
  recognition.interimResults=false;
- recognition.onstart=()=>statusText.textContent="LISTENING...";
- recognition.onresult=event=>{
-  sendMessage(event.results[0][0].transcript);
+
+ recognition.onstart=()=>{
+  setStatus("LISTENING");
  };
- recognition.onerror=()=>statusText.textContent="MICROPHONE ERROR";
+
+ recognition.onresult=(event)=>{
+  const spoken=event.results[0][0].transcript;
+  sendMessage(spoken);
+ };
+
+ recognition.onerror=()=>{
+  setStatus("MICROPHONE ERROR");
+ };
+
  recognition.onend=()=>{
-  if(statusText.textContent==="LISTENING...")
-   statusText.textContent="READY";
+  if(statusText.textContent==="LISTENING"){
+   setStatus("READY");
+  }
  };
+
  recognition.start();
+
 }
+
+document.getElementById("message")
+.addEventListener("keydown",function(event){
+ if(event.key==="Enter"){
+  sendMessage();
+ }
+});
+
 </script>
+
 </body>
 </html>
