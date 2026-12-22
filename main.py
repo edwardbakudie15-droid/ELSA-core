@@ -1,38 +1,23 @@
 
 import os
+import json
+import urllib.request
+import urllib.error
 from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
-from groq import Groq
 
-app = FastAPI(
-    title="ELSA AI",
-    version="1.1"
-)
+app = FastAPI(title="ELSA AI", version="2.0")
 
 SYSTEM_PROMPT = """
 You are ELSA, an intelligent personal AI assistant.
-
-Your responsibilities:
-- Understand and answer questions naturally.
-- Teach difficult subjects clearly.
-- Solve mathematics and physics problems.
-- Help with research and programming.
-- Plan tasks and explain decisions.
-- Communicate naturally and respectfully.
-
-Personality:
-- Friendly, intelligent and respectful.
-- Clear and patient when explaining.
-- Confident but never pretend to know something.
-- Address the user naturally.
-
-Safety:
-- Never claim to have performed an action
-  that you have not actually performed.
-- Ask permission before sensitive actions.
-- Protect private information.
+Be friendly, clear, patient and helpful.
+Teach difficult subjects and solve mathematics and physics.
+Help with research, programming and planning.
+Never pretend to have performed an action you did not perform.
+Ask permission before sensitive actions.
+Protect private information.
 """
 
 class ChatRequest(BaseModel):
@@ -45,8 +30,8 @@ def home():
     return {
         "assistant": "ELSA",
         "status": "online",
-        "intelligence": "connected",
-        "version": "1.1"
+        "intelligence": "Cloudflare Workers AI",
+        "version": "2.0"
     }
 
 
@@ -64,62 +49,86 @@ def identity():
         "name": "ELSA",
         "role": "Personal AI Assistant",
         "voice_first": True,
-        "multi_device": True,
-        "autonomy": "approval_for_sensitive_actions"
+        "text_available": True,
+        "multi_device": True
     }
 
 
 @app.post("/chat")
 def chat(request: ChatRequest):
+    token = os.getenv("CLOUDFLARE_API_TOKEN")
+    account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID")
 
-    api_key = os.getenv("GROQ_API_KEY")
-
-    if not api_key:
+    if not token or not account_id:
         raise HTTPException(
             status_code=503,
-            detail="GROQ_API_KEY is missing from server environment."
+            detail="Cloudflare credentials are missing."
         )
 
     if not request.message.strip():
         raise HTTPException(
             status_code=400,
-            detail="Please provide a message."
+            detail="Please enter a message."
         )
+
+    messages = [
+        {"role": "system", "content": SYSTEM_PROMPT}
+    ]
+
+    for item in request.history[-10:]:
+        if (
+            isinstance(item, dict)
+            and item.get("role") in ["user", "assistant"]
+            and isinstance(item.get("content"), str)
+        ):
+            messages.append({
+                "role": item["role"],
+                "content": item["content"][:4000]
+            })
+
+    messages.append({
+        "role": "user",
+        "content": request.message[:4000]
+    })
+
+    url = (
+        "https://api.cloudflare.com/client/v4/accounts/"
+        + account_id
+        + "/ai/run/@cf/meta/llama-3.1-8b-instruct"
+    )
+
+    payload = json.dumps({
+        "messages": messages,
+        "max_tokens": 700
+    }).encode("utf-8")
+
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={
+            "Authorization": "Bearer " + token,
+            "Content-Type": "application/json"
+        },
+        method="POST"
+    )
 
     try:
-        client = Groq(api_key=api_key)
+        with urllib.request.urlopen(req, timeout=60) as response:
+            data = json.loads(response.read().decode("utf-8"))
 
-        messages = [
-            {
-                "role": "system",
-                "content": SYSTEM_PROMPT
-            }
-        ]
+        if not data.get("success"):
+            raise HTTPException(
+                status_code=502,
+                detail="Cloudflare could not process the request."
+            )
 
-        for item in request.history[-10:]:
-            if (
-                isinstance(item, dict)
-                and item.get("role") in ["user", "assistant"]
-                and isinstance(item.get("content"), str)
-            ):
-                messages.append({
-                    "role": item["role"],
-                    "content": item["content"][:4000]
-                })
+        answer = data.get("result", {}).get("response", "")
 
-        messages.append({
-            "role": "user",
-            "content": request.message[:4000]
-        })
-
-        response = client.chat.completions.create(
-            model="llama-3.3-70b-versatile",
-            messages=messages,
-            max_completion_tokens=700,
-            temperature=0.6
-        )
-
-        answer = response.choices[0].message.content
+        if not answer:
+            raise HTTPException(
+                status_code=502,
+                detail="Cloudflare returned an empty response."
+            )
 
         return {
             "assistant": "ELSA",
@@ -127,15 +136,19 @@ def chat(request: ChatRequest):
             "status": "success"
         }
 
-    except Exception as exc:
-        print(
-            "ELSA AI ERROR:",
-            type(exc).__name__,
-            str(exc),
-            flush=True
-        )
+    except urllib.error.HTTPError as exc:
+        error_body = exc.read().decode("utf-8", errors="replace")
+        print("CLOUDFLARE ERROR:", exc.code, error_body, flush=True)
 
         raise HTTPException(
             status_code=502,
-            detail="ELSA could not reach its AI provider. Check server logs."
+            detail="Cloudflare AI request failed. Check Render logs."
+        )
+
+    except Exception as exc:
+        print("ELSA ERROR:", type(exc).__name__, str(exc), flush=True)
+
+        raise HTTPException(
+            status_code=502,
+            detail="ELSA encountered a connection error."
         )
