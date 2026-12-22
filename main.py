@@ -6,9 +6,10 @@ import urllib.error
 from datetime import datetime, timezone
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-app = FastAPI(title="ELSA AI", version="2.0")
+app = FastAPI(title="ELSA AI", version="3.0")
 
 SYSTEM_PROMPT = """
 You are ELSA, an intelligent personal AI assistant.
@@ -25,16 +26,13 @@ class ChatRequest(BaseModel):
     history: list = Field(default_factory=list)
 
 
+# ELSA INTERFACE
 @app.get("/")
 def home():
-    return {
-        "assistant": "ELSA",
-        "status": "online",
-        "intelligence": "Cloudflare Workers AI",
-        "version": "2.0"
-    }
+    return FileResponse("index.html")
 
 
+# SERVER STATUS
 @app.get("/health")
 def health():
     return {
@@ -43,6 +41,7 @@ def health():
     }
 
 
+# ELSA IDENTITY
 @app.get("/identity")
 def identity():
     return {
@@ -54,8 +53,10 @@ def identity():
     }
 
 
+# ELSA INTELLIGENCE
 @app.post("/chat")
 def chat(request: ChatRequest):
+
     token = os.getenv("CLOUDFLARE_API_TOKEN")
     account_id = os.getenv("CLOUDFLARE_ACCOUNT_ID")
 
@@ -114,7 +115,9 @@ def chat(request: ChatRequest):
 
     try:
         with urllib.request.urlopen(req, timeout=60) as response:
-            data = json.loads(response.read().decode("utf-8"))
+            data = json.loads(
+                response.read().decode("utf-8")
+            )
 
         if not data.get("success"):
             raise HTTPException(
@@ -137,8 +140,15 @@ def chat(request: ChatRequest):
         }
 
     except urllib.error.HTTPError as exc:
-        error_body = exc.read().decode("utf-8", errors="replace")
-        print("CLOUDFLARE ERROR:", exc.code, error_body, flush=True)
+        error_body = exc.read().decode(
+            "utf-8", errors="replace"
+        )
+        print(
+            "CLOUDFLARE ERROR:",
+            exc.code,
+            error_body,
+            flush=True
+        )
 
         raise HTTPException(
             status_code=502,
@@ -146,7 +156,12 @@ def chat(request: ChatRequest):
         )
 
     except Exception as exc:
-        print("ELSA ERROR:", type(exc).__name__, str(exc), flush=True)
+        print(
+            "ELSA ERROR:",
+            type(exc).__name__,
+            str(exc),
+            flush=True
+        )
 
         raise HTTPException(
             status_code=502,
